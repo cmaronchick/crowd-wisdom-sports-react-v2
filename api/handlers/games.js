@@ -47,22 +47,29 @@ const getGameWeek = (req, res) => {
 
 }
 
-const getGame = (req, res) => {
+const getGame = async (req, res) => {
     const { compareUsername } = req.query;
+    const { sport, year, season, gameWeek, gameId } = req.params;
     const callOptionsObject = callOptions(req.headers.authorization);
     const anonString = callOptionsObject.anonString;
     const getOptions = callOptionsObject.callOptions;
-    return ky.get(`https://3tsywitgn8.execute-api.us-west-2.amazonaws.com/dev/${req.params.sport}/${req.params.year}/${req.params.season}/${req.params.gameWeek}/games/${req.params.gameId}${anonString}`, getOptions)
-    .then((gameResponse) => {
-      return gameResponse.json()
-    })
-    .then(gameResponseJSON => {
-      return res.status(200).json({ game: gameResponseJSON });
-    })
-    .catch(gameResponseError => {
+
+    try {
+      const gamesUrl = `https://3tsywitgn8.execute-api.us-west-2.amazonaws.com/dev/${sport}/${year}/${season}/${gameWeek}/games${anonString}${compareUsername ? `?compareUsername=${compareUsername}` : ''}`;
+      const gameWeekResponse = await ky.get(gamesUrl, getOptions);
+      const gameWeekResponseJSON = await gameWeekResponse.json();
+      const games = Array.isArray(gameWeekResponseJSON?.games) ? gameWeekResponseJSON.games : [];
+      const selectedGame = games.find((game) => String(game.gameId) === String(gameId)) || null;
+
+      if (!selectedGame) {
+        return res.status(404).json({ game: null, message: 'Game not found' });
+      }
+
+      return res.status(200).json({ game: selectedGame });
+    } catch (gameResponseError) {
         console.log('gameResponseError: ', gameResponseError)
-        return res.status(500).json({message: gameResponseError})
-    });
+        return res.status(500).json({ message: gameResponseError.message || gameResponseError })
+    }
 }
 
 const getGamesByGameWeek = (req, res) => {

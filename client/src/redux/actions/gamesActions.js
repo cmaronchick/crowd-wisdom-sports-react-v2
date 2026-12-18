@@ -54,6 +54,77 @@ const normalizeRequestError = async (error) => {
     }
 }
 
+const normalizeGameOddsHistory = (game) => {
+    if (!game || typeof game !== 'object') {
+        return game
+    }
+
+    const odds = game.odds || {}
+    if (Array.isArray(odds.history) && odds.history.length > 0) {
+        return game
+    }
+
+    const currentLines = game.currentLines || {}
+    const historyMap = new Map()
+    const addLine = (line, type) => {
+        if (!line || typeof line !== 'object') {
+            return
+        }
+
+        const rawDate = line.datetime || line.date || line.timestamp
+        if (rawDate === undefined || rawDate === null || rawDate === '') {
+            return
+        }
+
+        const isoDate = new Date(Number(rawDate) || rawDate).toISOString()
+        if (!Number.isFinite(new Date(isoDate).getTime())) {
+            return
+        }
+
+        const record = historyMap.get(isoDate) || {
+            date: isoDate,
+            spread: '',
+            spreadOdds: '',
+            total: '',
+            totalOdds: ''
+        }
+
+        const spreadValue = Number(line['spread / total'])
+        const oddsValue = Number(line['american odds'])
+
+        if (type === 'spread' && Number.isFinite(spreadValue)) {
+            record.spread = spreadValue
+        }
+        if (type === 'spread' && Number.isFinite(oddsValue)) {
+            record.spreadOdds = oddsValue
+        }
+        if (type === 'total' && Number.isFinite(spreadValue)) {
+            record.total = spreadValue
+        }
+        if (type === 'total' && Number.isFinite(oddsValue)) {
+            record.totalOdds = oddsValue
+        }
+
+        historyMap.set(isoDate, record)
+    }
+
+    ;(Array.isArray(currentLines.spread) ? currentLines.spread : []).forEach((line) => addLine(line, 'spread'))
+    ;(Array.isArray(currentLines.total) ? currentLines.total : []).forEach((line) => addLine(line, 'total'))
+
+    const history = Array.from(historyMap.values()).sort((a, b) => new Date(a.date) - new Date(b.date))
+    if (history.length === 0) {
+        return game
+    }
+
+    return {
+        ...game,
+        odds: {
+            ...odds,
+            history
+        }
+    }
+}
+
 export const fetchGameWeekGames = (sport, year, season, gameWeek) => async (dispatch) => {
 
     dispatch({
@@ -136,18 +207,38 @@ export const fetchGameWeekGames = (sport, year, season, gameWeek) => async (disp
   }
 
   export const fetchGame = (sport, year, season, gameWeek, gameId, compareUsername) => async (dispatch) => {
+    if (!sport || !year || !season || !gameWeek || !gameId) {
+        console.log('fetchGame missing parameters', { sport, year, season, gameWeek, gameId })
+        dispatch({
+            type: SET_GAME,
+            payload: { game: null }
+        })
+        return
+    }
+
     dispatch({
         type: LOADING_GAME
     })
     const getOptions = await getAuthOptions()
 
     try {
-        let getGameResponse = await apiHost.get(`${sport}/games/${year}/${season}/${gameWeek}/game/${gameId}`, getOptions).json()
-        getGameResponse.game.oddsChartType = 'spread'
-        // console.log('getGameResponse', getGameResponse)
+        const getGameResponse = await apiHost.get(`${sport}/games/${year}/${season}/${gameWeek}/game/${gameId}`, getOptions).json()
+        const parsedGame = getGameResponse && getGameResponse.game ? getGameResponse.game : getGameResponse
+
+        if (!parsedGame || !parsedGame.gameId) {
+            console.log('fetchGame response missing game data', getGameResponse)
+            dispatch({
+                type: SET_GAME,
+                payload: { game: null }
+            })
+            return
+        }
+
+        const normalizedGame = normalizeGameOddsHistory(parsedGame)
+        normalizedGame.oddsChartType = 'spread'
         dispatch({
             type: SET_GAME,
-            payload: getGameResponse
+            payload: { game: normalizedGame }
         })
         if (store.getState().games.loadingGames) {
             dispatch(fetchGameWeekGames(sport, year, season, gameWeek))
@@ -157,7 +248,7 @@ export const fetchGameWeekGames = (sport, year, season, gameWeek) => async (disp
         console.log('getGameError', normalizedError)
         dispatch({
             type: SET_GAME,
-            payload: {}
+            payload: { game: null }
         })
         dispatch({
             type: SET_ERRORS,

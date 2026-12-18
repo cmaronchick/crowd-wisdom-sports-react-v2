@@ -156,14 +156,21 @@ export const Predictions = ({ predictions, user, games, sport, match, setGameWee
         game && grouped[status].push(record)
         return grouped
     }, { final: [], pending: [] })
-
+    // if (process.env.NODE_ENV === 'development') {
+    //     console.log('predictions:', predictions)
+    // }
+    if (process.env.NODE_ENV === 'development') {
+        console.log('predictions?.user:', predictions?.user)
+    }
     const userPredictionData = Object.keys(predictions.user || {}).map((gameId) => ({
         gameId,
         ...predictions.user[gameId]
     }))
-
-    const { final: finalUserPredictions, pending: pendingUserPredictions } = splitPredictions(userPredictionData)
-    const { final: finalComparedPredictions, pending: pendingComparedPredictions } = splitPredictions(comparedPredictions)
+    if (process.env.NODE_ENV === 'development') {
+        console.log('userPredictionData:', userPredictionData)
+    }
+    const { final: finalUserPredictions, pending: pendingUserPredictions } = userPredictionData.length > 0 ? splitPredictions(userPredictionData) : { final: [], pending: [] }
+    const { final: finalComparedPredictions, pending: pendingComparedPredictions } = comparedPredictions.length > 0 ? splitPredictions(comparedPredictions) : { final: [], pending: [] }
     const pendingPredictionCount = (resolvedUserId && comparedPredictions.length > 0) ? pendingComparedPredictions.length : pendingUserPredictions.length
     const finalPredictionCount = (resolvedUserId && comparedPredictions.length > 0) ? finalComparedPredictions.length : finalUserPredictions.length
     const [activePredictionTab, setActivePredictionTab] = useState(() => (pendingPredictionCount > 0 ? 'pending' : 'final'))

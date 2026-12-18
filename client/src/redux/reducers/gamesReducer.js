@@ -47,14 +47,15 @@ export default function(state = initialState, action) {
                 loadingGame: true
             }
         case SET_GAME:
-            const gamesState = action.payload.game ? {
+            const selectedGame = action.payload && action.payload.game ? action.payload.game : null
+            const gamesState = selectedGame ? {
                 ...state.games,
-                [action.payload.game.gameId]: {...action.payload.game}
+                [selectedGame.gameId]: { ...selectedGame }
             } : { ...state.games }
             return {
                 ...state,
                 games: gamesState,
-                ...action.payload,
+                game: selectedGame || {},
                 loadingGame: false
             }
         case TOGGLE_ODDS_CHART_TYPE:

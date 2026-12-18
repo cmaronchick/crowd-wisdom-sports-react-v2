@@ -12,30 +12,33 @@ const GameOddsChart = (props) => {
         return (<div>No game provided</div>)
     }
     const { odds } = game;
-    // console.log({odds});
+    const history = [...(odds && Array.isArray(odds.history) ? odds.history : [])]
+        .filter((entry) => entry && entry.date)
+        .sort((a, b) => new Date(a.date) - new Date(b.date))
+
     let firstSpread = {
         date: null,
         spread: null
     }, firstTotal = {
         date: null,
-        spread: null
+        total: null
     }
-    if (!odds.history || odds.history.length === 0) {
+    if (history.length === 0) {
         return (
             <div></div>
         )
     }
-    odds.history.forEach(odds => {
-        if (!firstSpread.date && (odds.spread || odds.spread === 0 || odds.spread !== "")) {
+    history.forEach((historyEntry) => {
+        if (!firstSpread.date && (historyEntry.spread || historyEntry.spread === 0 || historyEntry.spread !== '')) {
             firstSpread = {
-                date: odds.date,
-                spread: odds.spread
+                date: historyEntry.date,
+                spread: historyEntry.spread
             }
         }
-        if (!firstTotal.date && (odds.total || odds.total !== "")) {
+        if (!firstTotal.date && (historyEntry.total || historyEntry.total === 0 || historyEntry.total !== '')) {
             firstTotal = {
-                date: odds.date,
-                total: odds.total
+                date: historyEntry.date,
+                total: historyEntry.total
             }
         }
     })
@@ -44,13 +47,11 @@ const GameOddsChart = (props) => {
     let dataSpreadVig = []
     let dataTotal = []
     let dataTotalVig = []
-    let firstOddsDate = new Date(new Date(game.startDateTime) - (1000 * 60 * 60 * 24 * 14))
-    let oddsHistoryLength = odds.history ? odds.history.length : 0
+
     // get min and max values for spread and total for the chart y axis
-    if (odds && odds.history && odds.history.length > 0) {
-        odds.history.forEach(oddsElement => {
-            // let firstOddsDate = new Date(new Date(game.startDateTime) - (1000 * 60 * 60 * 24 * 14))
-            if ((oddsHistoryLength < 14 || (new Date(oddsElement.date) >= firstOddsDate)) && (oddsElement.spread !== '' || oddsElement.total !== '')) {
+    if (history.length > 0) {
+        history.forEach((oddsElement) => {
+            if (oddsElement.spread !== '' || oddsElement.total !== '') {
                 labels.push(`${new Date(oddsElement.date).getMonth() + 1}/${new Date(oddsElement.date).getDate()}`)
                 if (oddsElement.spread !== '') {
                     dataSpread.push(oddsElement.spread !== '' ? oddsElement.spread : null)
@@ -69,10 +70,9 @@ const GameOddsChart = (props) => {
   let totalArray = []
   let totalVigArray = []
   let dateTicks = []
-  odds.history.sort((a,b) => a.date > b.date ? -1 : 1)
   let oddsLength = 1, lastDate, lastSpread, lastSpreadOdds, lastTotal, lastTotalOdds;
     
-  odds.history.forEach(odds => {
+  history.forEach((odds) => {
     const { date, spread, spreadOdds, total, totalOdds } = odds
     let spreadAdded = false, totalAdded = false;
     const timeDifference = new Date(game.startDateTime).getTime() - new Date(date).getTime()
@@ -112,19 +112,23 @@ const GameOddsChart = (props) => {
   })
   // console.log(`spreadArray`, spreadArray)
   dateTicks.sort((a,b) => a < b ? -1 : 1)
-  spreadArray.sort((a,b) => a.x < b.x ? -1 : 1)
-  spreadVigArray.sort((a,b) => a.x < b.x ? -1 : 1)
-  totalArray.sort((a,b) => a.x < b.x ? -1 : 1)
-  totalVigArray.sort((a,b) => a.x < b.x ? -1 : 1)
+  spreadArray.sort((a,b) => new Date(a.x) - new Date(b.x))
+  spreadVigArray.sort((a,b) => new Date(a.x) - new Date(b.x))
+  totalArray.sort((a,b) => new Date(a.x) - new Date(b.x))
+  totalVigArray.sort((a,b) => new Date(a.x) - new Date(b.x))
     // console.log({dataSpread});
-    let dataSpreadMin = Math.min(...dataSpread),
-        dataSpreadMax = Math.max(...dataSpread),
-        dataSpreadVigMin = Math.min(...dataSpreadVig),
-        dataSpreadVigMax = Math.max(...dataSpreadVig),
-        dataTotalMin = Math.min(...dataTotal),
-        dataTotalMax = Math.max(...dataTotal),
-        dataTotalVigMin = Math.min(...dataTotalVig),
-        dataTotalVigMax = Math.max(...dataTotalVig);
+    const validSpreadValues = dataSpread.filter((value) => value !== null && value !== undefined && value !== '')
+    const validTotalValues = dataTotal.filter((value) => value !== null && value !== undefined && value !== '')
+    const validSpreadVigValues = dataSpreadVig.filter((value) => value !== null && value !== undefined && value !== '')
+    const validTotalVigValues = dataTotalVig.filter((value) => value !== null && value !== undefined && value !== '')
+    let dataSpreadMin = validSpreadValues.length > 0 ? Math.min(...validSpreadValues) : 0,
+        dataSpreadMax = validSpreadValues.length > 0 ? Math.max(...validSpreadValues) : 0,
+        dataSpreadVigMin = validSpreadVigValues.length > 0 ? Math.min(...validSpreadVigValues.map(Number)) : 0,
+        dataSpreadVigMax = validSpreadVigValues.length > 0 ? Math.max(...validSpreadVigValues.map(Number)) : 0,
+        dataTotalMin = validTotalValues.length > 0 ? Math.min(...validTotalValues) : 0,
+        dataTotalMax = validTotalValues.length > 0 ? Math.max(...validTotalValues) : 0,
+        dataTotalVigMin = validTotalVigValues.length > 0 ? Math.min(...validTotalVigValues.map(Number)) : 0,
+        dataTotalVigMax = validTotalVigValues.length > 0 ? Math.max(...validTotalVigValues.map(Number)) : 0;
 
     let spreadMin = (dataSpreadMin > 0) ? 0 : Math.floor(dataSpreadMin * 1.5);
     let spreadMax = (dataSpreadMax > 0) ? Math.floor(dataSpreadMax * 1.5) : 0;
@@ -176,8 +180,8 @@ const GameOddsChart = (props) => {
     // console.log(`dataTotalVig, totalVigArray`, dataTotalVig, totalVigArray, totalVigMax)
     return (
         <div className="chartContainer">
-            <div>Open: {(odds.history && odds.history.length > 0) ? `${dayjs(firstSpread.date).format('MMMM DD')} Spread: ${firstSpread.spread} Total: ${firstTotal.total}` : null}</div>
-            <div>Last: {(odds.history && odds.history.length > 0) ? `${dayjs(odds.history[odds.history.length-1].date).format('MMMM DD')} Spread: ${odds.history[odds.history.length-1].spread} Total: ${odds.history[odds.history.length-1].total}` : null}</div>            {game.predictions ? (
+            <div>Open: {(history.length > 0) ? `${dayjs(firstSpread.date).format('MMMM DD')} Spread: ${firstSpread.spread} Total: ${firstTotal.total}` : null}</div>
+            <div>Last: {(history.length > 0) ? `${dayjs(history[history.length - 1].date).format('MMMM DD')} Spread: ${history[history.length - 1].spread} Total: ${history[history.length - 1].total}` : null}</div>            {game.predictions ? (
                 <div>Number of Predictions: {game.predictions.length}</div>
             ) : null}
             {chartData && chartOptions && (

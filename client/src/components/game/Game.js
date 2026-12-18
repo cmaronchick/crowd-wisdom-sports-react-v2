@@ -17,21 +17,20 @@ import { LoadingOutlined } from '@ant-design/icons'
 const antIcon = <LoadingOutlined title="Loading Game" alt="Loading Game" style={{ fontSize: 24 }} spin />;
 
 const Game = (props) => {
-    const gameRef = useRef()
-    const { game, predictions, loadingGame, match } = props;
+    const { game = {}, predictions, loadingGame, match } = props;
     const [chartType, setChartType] = useState('spread')
-    const urlParams = {...match.params}
-    urlParams.gameId = parseInt(urlParams.gameId);
+    const urlParams = { ...match.params }
+    const urlGameId = parseInt(urlParams.gameId, 10)
     const prediction = predictions?.user && Object.keys(predictions.user).length > 0 ? predictions.user[game.gameId] : game.prediction ? game.prediction : null
     const { sport, year, season, gameWeek } = game
     const handleGamesListClick = () => {
       props.fetchGameWeekGames(sport, year, season, gameWeek)
     }
-    if (game.gameId && urlParams.gameId && game.gameId !== urlParams.gameId && loadingGame === null) {
-      props.fetchGame(sport ? sport : urlParams.sport, year ? year : parseInt(urlParams.year), season ? season : urlParams.season, gameWeek ? gameWeek : parseInt(urlParams.gameWeek), urlParams.gameId)
+    if (game && game.gameId && urlGameId && game.gameId !== urlGameId && loadingGame === null) {
+      props.fetchGame(sport ? sport : urlParams.sport, year ? year : parseInt(urlParams.year, 10), season ? season : urlParams.season, gameWeek ? gameWeek : parseInt(urlParams.gameWeek, 10), urlGameId)
     }
 
-    return (Object.keys(game).length === 0 && loadingGame) ? (
+    return (!game || Object.keys(game).length === 0) && loadingGame ? (
         <Spin indicator={antIcon} />
       ) : (Object.keys(game).length > 0 ? (
           <div className="Game">
